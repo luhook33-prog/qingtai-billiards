@@ -1,0 +1,20 @@
+.side-room .table-shell{position:relative;transition:box-shadow .25s}
+.side-room .table-shell.free-placement{box-shadow:inset 0 0 0 2px #79c9c0,0 0 22px #61bcb323}
+.side-room .free-placement .table-top{color:#b6eee5}
+.shot-effect{--fx:#f0d18b;position:absolute;z-index:4;top:15%;left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 32px);padding:17px 32px 15px;border:1px solid #ead19870;border-radius:8px;background:linear-gradient(120deg,#142a25f5,#243d32f5);box-shadow:0 12px 32px #0005,inset 0 1px #fff1;color:var(--fx);text-align:center;pointer-events:none;display:flex;align-items:center;flex-direction:column;gap:5px;isolation:isolate}
+.shot-effect[hidden]{display:none}
+.shot-effect:before,.shot-effect:after{content:'';position:absolute;top:50%;width:45px;height:1px;background:linear-gradient(90deg,transparent,var(--fx));left:-45px;opacity:.7}
+.shot-effect:after{left:auto;right:-45px;transform:rotate(180deg)}
+.effect-kicker{font-size:9px;letter-spacing:3px;opacity:.65}
+.effect-title{font-size:34px;letter-spacing:5px;line-height:1.25;text-shadow:0 0 20px #f3c97140}
+.effect-detail{font-size:12px;line-height:1.6;color:#f3eedb}
+.effect-note{font-size:11px;line-height:1.6;color:var(--fx);opacity:.85}
+.shot-effect[data-kind=foul]{--fx:#ffb1a0;border-color:#d57c6880;background:linear-gradient(120deg,#302222f5,#412c26f5)}
+.shot-effect[data-kind=free]{--fx:#a7ece2;border-color:#84c7bd80}
+.shot-effect[data-kind=combo] .effect-title{font-size:42px;font-style:italic}
+.shot-effect.visible{animation:shot-reveal .45s cubic-bezier(.18,.8,.2,1) both}
+.shot-effect[data-kind=combo].visible .effect-title{animation:combo-shine .8s ease-out}
+@keyframes shot-reveal{from{opacity:0;transform:translate(-50%,10px) scale(.86)}to{opacity:1;transform:translate(-50%,0) scale(1)}}
+@keyframes combo-shine{from{filter:brightness(1.8);transform:scale(1.15)}to{filter:brightness(1);transform:scale(1)}}
+@media(max-width:820px){.shot-effect{top:16%;padding:9px 16px;gap:3px}.effect-title{font-size:24px}.shot-effect[data-kind=combo] .effect-title{font-size:28px}.effect-detail,.effect-note{font-size:10px}.effect-kicker{font-size:8px}.shot-effect:before,.shot-effect:after{display:none}}
+@media(prefers-reduced-motion:reduce){.shot-effect.visible,.shot-effect[data-kind=combo].visible .effect-title{animation:none}.side-room .table-shell{transition:none}}
