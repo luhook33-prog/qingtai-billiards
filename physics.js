@@ -23,7 +23,7 @@
   function events(){return {first:null,pots:[],rails:[],railsAfter:false,time:0};}
   function launch(balls,angle,power,spin,side=0){const b=balls.find(b=>b.n===0);if(!b||b.potted)return;const v=80+power*13.5;b.vx=Math.cos(angle)*v;b.vy=Math.sin(angle)*v;b.sx=b.vx*spin*1.5;b.sy=b.vy*spin*1.5;b.wz=-side*v/R*.65;}
   function moving(balls){return balls.some(b=>!b.potted&&(Math.hypot(b.vx,b.vy)>1||Math.hypot(b.sx,b.sy)>2||Math.abs(b.wz||0)>.08));}
-  function step(balls,e,dt=DT){
+  function step(balls,e,dt=DT,onImpact=null){
     e.time+=dt;
     for(const b of balls){
       if(b.potted)continue;
@@ -35,14 +35,14 @@
       b.x+=b.vx*dt;b.y+=b.vy*dt;
       let p=pockets.find(p=>Math.hypot(b.x-p.x,b.y-p.y)<p.r);
       if(!p&&(b.x < -40||b.x>W+40||b.y < -40||b.y>H+40))p=pockets.reduce((a,p)=>Math.hypot(b.x-p.x,b.y-p.y)<Math.hypot(b.x-a.x,b.y-a.y)?p:a);
-      if(p){b.potted=true;b.vx=b.vy=b.sx=b.sy=b.wz=0;e.pots.push(b.n);continue;}
-      for(const [x1,y1,x2,y2]of rails){const dx=x2-x1,dy=y2-y1,t=Math.max(0,Math.min(1,((b.x-x1)*dx+(b.y-y1)*dy)/(dx*dx+dy*dy)));const px=x1+t*dx,py=y1+t*dy;let nx=b.x-px,ny=b.y-py,d=Math.hypot(nx,ny);if(d<R&&d>0.0001){nx/=d;ny/=d;b.x+=nx*(R-d+.01);b.y+=ny*(R-d+.01);const vn=b.vx*nx+b.vy*ny;if(vn<0){b.vx-=1.79*vn*nx;b.vy-=1.79*vn*ny;const tx=-ny,ty=nx,slipT=b.vx*tx+b.vy*ty-(b.wz||0)*R;
+      if(p){if(onImpact)onImpact('pocket',Math.max(.18,Math.hypot(b.vx,b.vy)/1430),p.x);b.potted=true;b.vx=b.vy=b.sx=b.sy=b.wz=0;e.pots.push(b.n);continue;}
+      for(const [x1,y1,x2,y2]of rails){const dx=x2-x1,dy=y2-y1,t=Math.max(0,Math.min(1,((b.x-x1)*dx+(b.y-y1)*dy)/(dx*dx+dy*dy)));const px=x1+t*dx,py=y1+t*dy;let nx=b.x-px,ny=b.y-py,d=Math.hypot(nx,ny);if(d<R&&d>0.0001){nx/=d;ny/=d;b.x+=nx*(R-d+.01);b.y+=ny*(R-d+.01);const vn=b.vx*nx+b.vy*ny;if(vn<0){if(onImpact)onImpact('cushion',-vn/1430,b.x);b.vx-=1.79*vn*nx;b.vy-=1.79*vn*ny;const tx=-ny,ty=nx,slipT=b.vx*tx+b.vy*ty-(b.wz||0)*R;
           const jt=Math.max(-.12*Math.abs(vn),Math.min(.12*Math.abs(vn),-slipT/3.5));
           b.vx+=jt*tx;b.vy+=jt*ty;b.wz=(b.wz||0)-2.5*jt/R;b.sx*=.72;b.sy*=.72;if(!e.rails.includes(b.n))e.rails.push(b.n);if(e.first!==null)e.railsAfter=true;}}}
     }
     for(let i=0;i<balls.length;i++){const a=balls[i];if(a.potted)continue;for(let j=i+1;j<balls.length;j++){const b=balls[j];if(b.potted)continue;let dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);if(d>=R*2)continue;if(d<.00001){dx=1;dy=0;d=1;}
       const nx=dx/d,ny=dy/d,overlap=2*R-d;a.x-=nx*overlap*.5;b.x+=nx*overlap*.5;a.y-=ny*overlap*.5;b.y+=ny*overlap*.5;
-      const rel=(a.vx-b.vx)*nx+(a.vy-b.vy)*ny;if(rel<=0)continue;const impulse=rel*.985;a.vx-=impulse*nx;a.vy-=impulse*ny;b.vx+=impulse*nx;b.vy+=impulse*ny;
+      const rel=(a.vx-b.vx)*nx+(a.vy-b.vy)*ny;if(rel<=0)continue;if(onImpact)onImpact('collision',rel/1430,(a.x+b.x)/2);const impulse=rel*.985;a.vx-=impulse*nx;a.vy-=impulse*ny;b.vx+=impulse*nx;b.vy+=impulse*ny;
       if(e.first===null&&(a.n===0||b.n===0))e.first=a.n===0?b.n:a.n;
     }}
   }
