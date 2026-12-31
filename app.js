@@ -7,7 +7,7 @@
   let aiThinking=false,aiPaused=false,aiJob=0,aiTimer=null,aiMessage='',lastHumanShot=null;
   let shotEvents=null,before=null,lastShot=null,replayReturn=null,predicted=null,predictTimer=null;
   let elapsed=0,accumulator=0,lastTime=0,stepCount=0,toastTimer,placementValid=true,draggingTable=false;
-  let stroke=null,pocketDrops=[],aimPoint=null,tableCache=null,charge=null,centerTap=null;
+  let stroke=null,pocketDrops=[],aimPoint=null,tableCache=null,charge=null,centerTap=null,smartTarget=null,smartJob=0,smartBusy=false,smartReady=false;
   const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
   const pullDistance=p=>Math.pow(Math.max(0,(p-5)/95),2/3)*80;
   const effects=window.ShotEffects.create(document.querySelector('.table-shell'));
@@ -63,7 +63,7 @@
     if(state.placement){placementValid=P.validPosition(state.balls,cue().x,cue().y,state.placement==='kitchen');}
     $('tableNotice').textContent=charge?'蓄力中 · 松开空格出杆 · Esc 取消':replaying?'回放中 · 即将回到当前球局':running?'观察白球的最终落点':state.winner!==null?'本局结束 · 可重新摆台':isAiTurn()?(aiPaused?'电脑已暂停':'电脑回合 · 正在选择杆路'):state.placement?'摆好白球 · 双击球心确认':aimPoint?'方向键移动瞄点 · Shift 更细':locked?'方向已锁定 · 用微调修正':'移动瞄准 · 单击锁定方向';
     $('tableHint').textContent=state.placement?(state.placement==='kitchen'?'阴影区域内摆球 · 首碰线外目标球':'全台自由球 · 避开其他球'):state.mode==='practice'?'练习不计胜负 · 随时比较杆法':state.break?'开球进球不定组':state.groups[state.turn]?'清完本组，下一杆再打黑 8':'合法进球后确定球组';
-    $('assistHelp').textContent=$('assist').value==='off'?'辅助已关闭，依靠自己的判断出杆。':$('assist').value==='predict'?'白色虚线：当前力度和杆法下的预测。':'显示首碰点及碰撞后的短线。';
+    $('assistHelp').textContent=$('assist').value==='smart'?(smartBusy?'正在试算球路…':smartReady?'已校准：点击出杆或轻点空格。改动力度需重新选袋。':smartTarget?'已选 '+smartTarget+' 号，请点击目标球袋。':'先点目标球，再点球袋。自动设置方向与力度；无可行路线会提示。'):$('assist').value==='off'?'辅助已关闭，依靠自己的判断出杆。':$('assist').value==='predict'?'白色虚线：当前力度和杆法下的预测。':'显示首碰点及碰撞后的短线。';
     $('shotLog').innerHTML=state.log.length?state.log.map(l=>`<div class="log-entry ${l.foul?'foul':''}"><span class="number">#${String(l.shot).padStart(2,'0')}</span><strong>${state.mode==='practice'?'练习':names[l.player]}</strong><span class="detail">${l.detail}${Number.isFinite(l.power)?`<small class="shot-params">力度 ${Math.round(l.power)}% · ${l.spin>.08?'高杆':l.spin<-.08?'低杆':'中杆'}${Math.abs(l.side||0)>.03?(l.side>0?' · 右塞 ':' · 左塞 ')+Math.round(Math.abs(l.side)*100)+'%':''}</small>`:''}</span><span class="result">${l.result}</span></div>`).join(''):'<p class="empty-log">第一杆之后，这里会记录进球、首碰与判罚。</p>';
     render();
   }
@@ -80,10 +80,10 @@
       predicted={path,targetPath,hit,target,stopped:!P.moving(balls),scratched:b.potted};render();
     },80);
   }
-  function changed(){update();requestPrediction();}
+  function changed(){smartJob++;smartBusy=false;smartReady=false;update();requestPrediction();}
   function cancelAI(){aiJob++;clearTimeout(aiTimer);aiThinking=false;aiMessage='';}
   function reset(mode,drill='rack',difficulty=state.difficulty){
-    cancelCharge();centerTap=null;aimPoint=null;effects.clear();cancelAI();pocketDrops=[];aiPaused=false;state=P.newState(mode,drill);state.difficulty=A.LEVELS[difficulty]?difficulty:'normal';angle=drill==='straight'?-Math.PI/2:drill==='position'?Math.atan2(-210,170):0;power=drill==='rack'?82:35;spin=0;side=0;locked=false;lastShot=null;lastHumanShot=null;$('drill').value=drill==='rack'?'':drill;save();changed();scheduleAI();
+    cancelCharge();centerTap=null;smartTarget=null;aimPoint=null;effects.clear();cancelAI();pocketDrops=[];aiPaused=false;state=P.newState(mode,drill);state.difficulty=A.LEVELS[difficulty]?difficulty:'normal';angle=drill==='straight'?-Math.PI/2:drill==='position'?Math.atan2(-210,170):0;power=drill==='rack'?82:35;spin=0;side=0;locked=false;lastShot=null;lastHumanShot=null;$('drill').value=drill==='rack'?'':drill;save();changed();scheduleAI();
   }
   let pendingReset=null;
   function askReset(mode,drill='rack',difficulty=state.difficulty){if(state.shot>0||state.winner!==null){cancelAI();pendingReset={mode,drill,difficulty};$('resetDialog').showModal();update();return;}reset(mode,drill,difficulty);}
@@ -91,7 +91,8 @@
   function cancelReset(){pendingReset=null;$('drill').value=state.drill==='rack'?'':state.drill;update();setTimeout(scheduleAI,0);}
   $('cancelReset').onclick=()=>{cancelReset();$('resetDialog').close();};$('resetDialog').addEventListener('cancel',cancelReset);
   function shoot(fromAI=false){
-    if(fromAI?(!isAiTurn()||running||state.placement||aiPaused):!canAim())return;aimPoint=null;effects.clear();before=P.clone(state);shotEvents=P.events();elapsed=0;stepCount=0;accumulator=0;running=true;predicted=null;clearTimeout(predictTimer);
+    if(smartBusy)return;
+    if(fromAI?(!isAiTurn()||running||state.placement||aiPaused):!canAim())return;smartTarget=null;aimPoint=null;effects.clear();before=P.clone(state);shotEvents=P.events();elapsed=0;stepCount=0;accumulator=0;running=true;predicted=null;clearTimeout(predictTimer);
     lastShot={before:P.clone(before),angle,power,spin,side};if(state.mode==='ai'&&!fromAI)lastHumanShot=lastShot;stroke={t:.18,hit:false,angle,power,spin,side,x:cue().x,y:cue().y};update();
   }
   function finish(){
@@ -117,7 +118,7 @@
     },600);
   }
   function beginCharge(){
-    if(charge||!canAim())return;
+    if(charge||smartBusy||!canAim())return;
     charge={start:performance.now(),power,locked,lastPredict:0};locked=true;update();
   }
   function cancelCharge(){
@@ -140,9 +141,9 @@
       const held=performance.now()-charge.start;
       if(held>180){const next=Math.min(100,5+(held-180)*.045);if(Math.round(next)!==Math.round(power)){power=next;update();}if(held-charge.lastPredict>160){charge.lastPredict=held;requestPrediction();}}
     }
-    if(stroke){stroke.t+=delta*(replaying?.7:1);if(!stroke.hit&&stroke.t>=.30){P.launch(state.balls,stroke.angle,stroke.power,stroke.spin,stroke.side);stroke.hit=true;accumulator=0;}if(stroke.t>.52)stroke=null;render();}
-    if(pocketDrops.length){pocketDrops=pocketDrops.filter(d=>(d.t+=delta)<.85);render();}
-    if(running&&(!stroke||stroke.hit)){accumulator+=delta*(replaying?.7:1);while(accumulator>=P.DT){const active=state.balls.filter(b=>!b.potted);P.step(state.balls,shotEvents);for(const b of active)if(b.potted){const hole=P.pockets.reduce((a,p)=>Math.hypot(b.x-p.x,b.y-p.y)<Math.hypot(b.x-a.x,b.y-a.y)?p:a);pocketDrops.push({b:P.clone(b),hole,t:0});}for(const ball of state.balls)window.BallRenderer.advance(ball,P.DT);accumulator-=P.DT;elapsed+=P.DT;stepCount++;if(!P.moving(state.balls)||elapsed>32){for(const b of state.balls)b.vx=b.vy=b.sx=b.sy=b.wz=0;finish();break;}}render();}
+    if(stroke){stroke.t+=delta*(replaying?.7:1);if(!stroke.hit&&stroke.t>=.30){P.launch(state.balls,stroke.angle,stroke.power,stroke.spin,stroke.side);stroke.hit=true;window.GameAudio.hit('cue',stroke.power/100);accumulator=0;}if(stroke.t>.52)stroke=null;render();}
+    if(pocketDrops.length){pocketDrops=pocketDrops.filter(d=>(d.t+=delta)<.35);render();}
+    if(running&&(!stroke||stroke.hit)){accumulator+=delta*(replaying?.7:1);while(accumulator>=P.DT){const active=state.balls.filter(b=>!b.potted);const firstBefore=shotEvents.first,railsBefore=shotEvents.rails.length;P.step(state.balls,shotEvents);if((firstBefore===null&&shotEvents.first!==null)||shotEvents.rails.length>railsBefore)window.GameAudio.hit('collision',.5);for(const b of active)if(b.potted){const hole=P.pockets.reduce((a,p)=>Math.hypot(b.x-p.x,b.y-p.y)<Math.hypot(b.x-a.x,b.y-a.y)?p:a);pocketDrops.push({b:P.clone(b),hole,t:0});window.GameAudio.hit('pocket',.8);}for(const ball of state.balls)window.BallRenderer.advance(ball,P.DT);accumulator-=P.DT;elapsed+=P.DT;stepCount++;if(!P.moving(state.balls)||elapsed>32){for(const b of state.balls)b.vx=b.vy=b.sx=b.sy=b.wz=0;finish();break;}}render();}
     requestAnimationFrame(frame);
   }
   function roundRect(x,y,w,h,r,fill,stroke){ctx.beginPath();ctx.roundRect(x,y,w,h,r);if(fill){ctx.fillStyle=fill;ctx.fill();}if(stroke){ctx.strokeStyle=stroke;ctx.stroke();}}
@@ -183,7 +184,7 @@
     ctx.restore();
     for(const drop of pocketDrops){ctx.save();ctx.beginPath();ctx.arc(drop.hole.x,drop.hole.y,drop.hole.r+2,0,Math.PI*2);ctx.clip();const f=reducedMotion.matches?1:Math.min(1,drop.t/.32);ctx.globalAlpha=1-f;const b={...drop.b,x:drop.b.x+(drop.hole.x-drop.b.x)*f,y:drop.b.y+(drop.hole.y-drop.b.y)*f};window.BallRenderer.draw(ctx,b,P.R*(1-.8*f),COLORS[b.n]);ctx.restore();}
     for(const drop of pocketDrops){
-      const t=drop.t/.85,h=drop.hole,good=drop.b.n!==0;
+      const t=drop.t/.35,h=drop.hole,good=drop.b.n!==0;
       ctx.save();ctx.translate(h.x,h.y);ctx.globalAlpha=(1-t)*.85;
       const color=good?'#f8d888':'#f4a18e';ctx.strokeStyle=color;ctx.lineWidth=2*(1-t)+.5;
       const radius=reducedMotion.matches?29:24+25*t;
@@ -207,6 +208,7 @@
       ctx.beginPath();ctx.moveTo(-19-pullback,-3);ctx.lineTo(-length-pullback,-6);ctx.lineTo(-length-pullback,6);ctx.lineTo(-19-pullback,3);ctx.closePath();ctx.shadowColor='#0008';ctx.shadowBlur=4;ctx.shadowOffsetY=4;ctx.fillStyle=grad;ctx.fill();ctx.shadowBlur=0;ctx.shadowOffsetY=0;ctx.strokeStyle='#fff4ca77';ctx.lineWidth=.8;ctx.beginPath();ctx.moveTo(-23-pullback,-1);ctx.lineTo(-length+8-pullback,-3);ctx.stroke();ctx.fillStyle='#87b9b3';ctx.fillRect(-21-pullback,-3,4,6);
       if($('assist').value!=='off'){ctx.strokeStyle='#e7edd360';ctx.setLineDash([3,5]);ctx.beginPath();ctx.moveTo(15,0);ctx.lineTo(46,0);ctx.stroke();}ctx.restore();
     }
+    if($('assist').value==='smart'&&canAim()){const t=state.balls.find(b=>b.n===smartTarget&&!b.potted);if(t){ctx.beginPath();ctx.arc(t.x,t.y,P.R+5,0,Math.PI*2);ctx.strokeStyle='#f4cf78';ctx.lineWidth=1.5;ctx.stroke();}}
     for(const b of state.balls.filter(b=>!b.potted).sort((a,b)=>a.n===0?1:b.n===0?-1:0))drawBall(b);
     if(aimPoint&&canAim()){
       ctx.save();ctx.translate(aimPoint.x,aimPoint.y);ctx.strokeStyle='#111e1b';ctx.lineWidth=3;ctx.beginPath();ctx.arc(0,0,5,0,Math.PI*2);ctx.moveTo(-11,0);ctx.lineTo(-7,0);ctx.moveTo(7,0);ctx.lineTo(11,0);ctx.moveTo(0,-11);ctx.lineTo(0,-7);ctx.moveTo(0,7);ctx.lineTo(0,11);ctx.stroke();ctx.strokeStyle='#f9dc8c';ctx.lineWidth=1.2;ctx.stroke();ctx.restore();
@@ -227,12 +229,12 @@
   function drawBall(b){window.BallRenderer.draw(ctx,b,P.R,COLORS[b.n]);}
   function point(e){const r=canvas.getBoundingClientRect();return{x:(e.clientX-r.left)/r.width*1124-O,y:(e.clientY-r.top)/r.height*624-O};}
   function setAim(e){const p=point(e),b=cue();if(b&&Math.hypot(p.x-b.x,p.y-b.y)>8){aimPoint=null;angle=Math.atan2(p.y-b.y,p.x-b.x);changed();}}
-  canvas.addEventListener('pointermove',e=>{if(canAim()&&!charge&&!locked&&(e.pointerType==='mouse'||draggingTable))setAim(e);});
+  canvas.addEventListener('pointermove',e=>{if(canAim()&&!charge&&!smartBusy&&$('assist').value!=='smart'&&!locked&&(e.pointerType==='mouse'||draggingTable))setAim(e);});
   canvas.addEventListener('pointerdown',e=>{if(running||charge||aiThinking||isAiTurn()||state.winner!==null||e.button>0)return;canvas.focus();if(state.placement){
       const p=point(e),b=cue(),tolerance=e.pointerType==='touch'?Math.max(P.R*.8,Math.min(30,12*1124/canvas.getBoundingClientRect().width)):P.R*.8;
       if(Math.hypot(p.x-b.x,p.y-b.y)<=tolerance){const now=performance.now();if(centerTap&&now-centerTap.time<420){centerTap=null;confirmPlacement();}else centerTap={time:now};return;}
       centerTap=null;b.x=Math.max(P.R,Math.min(P.W-P.R,p.x));b.y=Math.max(P.R,Math.min(P.H-P.R,p.y));changed();if(placementValid){clearTimeout(toastTimer);$('toast').classList.remove('visible');}return;
-    }if(e.pointerType!=='mouse'){locked=false;draggingTable=true;canvas.setPointerCapture(e.pointerId);setAim(e);}else{if(!locked)setAim(e);locked=!locked;changed();}});
+    }if($('assist').value==='smart'){smartClick(point(e));return;}if(e.pointerType!=='mouse'){locked=false;draggingTable=true;canvas.setPointerCapture(e.pointerId);setAim(e);}else{if(!locked)setAim(e);locked=!locked;changed();}});
   canvas.addEventListener('pointerup',e=>{if(draggingTable){draggingTable=false;locked=true;changed();}});
   canvas.addEventListener('pointercancel',()=>{draggingTable=false;});
   $('lockBtn').onclick=()=>{if(canAim()){locked=!locked;changed();}};
@@ -265,7 +267,19 @@
   $('aimRuler').onpointerdown=e=>{if(!canAim())return;rulerX=e.clientX;e.currentTarget.setPointerCapture(e.pointerId);};
   $('aimRuler').onpointermove=e=>{if(rulerX===null)return;fine((e.clientX-rulerX)*fineStep());rulerX=e.clientX;};
   $('aimRuler').onpointerup=$('aimRuler').onpointercancel=()=>{rulerX=null;};
-  $('assist').onchange=changed;
+  async function smartClick(p){
+    if(!canAim()||charge)return;
+    const target=state.balls.find(b=>b.n&&!b.potted&&Math.hypot(b.x-p.x,b.y-p.y)<P.R*2);
+    if(target){if(state.mode!=='practice'&&!A.targets(state).some(b=>b.n===target.n)){toast('请选择当前可合法击打的目标球');return;}smartTarget=target.n;locked=true;changed();return;}
+    const pocket=P.pockets.findIndex(h=>Math.hypot(h.x-p.x,h.y-p.y)<38);
+    if(pocket<0||!smartTarget){toast('先点目标球，再点目标袋口');return;}
+    const job=++smartJob;smartBusy=true;update();
+    const shot=await window.SmartAssist.plan(state,smartTarget,pocket,()=>job!==smartJob||!canAim());
+    if(job!==smartJob)return;smartBusy=false;
+    if(!shot){update();toast('未找到安全直进路线，请换球或换袋');return;}
+    angle=shot.angle;power=shot.power;spin=side=0;locked=true;aimPoint=null;changed();smartReady=true;update();toast('球路已校准，点击出杆或轻点空格；改变力度会改变结果');
+  }
+  $('assist').onchange=()=>{smartTarget=null;changed();};
 
   $('shootBtn').onclick=()=>shoot();
   $('retryBtn').onclick=retry;$('replayBtn').onclick=replay;

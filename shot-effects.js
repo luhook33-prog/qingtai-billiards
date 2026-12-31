@@ -24,7 +24,7 @@
     function clear(){clearTimeout(timer);el.hidden=true;el.classList.remove('visible');}
     return {clear,show(info){clear();if(!info)return;el.dataset.kind=info.kind;
       for(const key of ['title','detail','note'])el.querySelector('.effect-'+key).textContent=info[key];
-      el.hidden=false;void el.offsetWidth;el.classList.add('visible');timer=setTimeout(clear,info.kind==='foul'||info.kind==='free'?3800:2600);
+      el.hidden=false;void el.offsetWidth;el.classList.add('visible');timer=setTimeout(clear,info.kind==='foul'||info.kind==='free'?3800:2100);
     }};
   }
   const api={describe,create};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.ShotEffects=api;

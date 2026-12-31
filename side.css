@@ -73,3 +73,5 @@
 .side-room .charge-help{font-size:9px;color:#c8d3b6;line-height:1.6;margin:-3px 0 0}.side-room.charging .power-control{border-color:#e4c47c}.side-room.charging #powerValue{color:#ffe4a0;text-shadow:0 0 10px #e5b74f66}.side-room.charging .charge-help{color:#ffe4a0}
 
 .side-room .charge-help{white-space:pre-line}
+
+.audio-controls{display:flex;flex-direction:column;gap:5px;margin-top:auto}.audio-controls button{background:#304637;color:#dacb9c;border:1px solid #52694c;border-radius:4px;padding:7px 2px;font-size:10px}
