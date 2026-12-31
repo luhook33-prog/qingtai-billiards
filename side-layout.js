@@ -22,12 +22,15 @@
   function touchLabels(){
     const touch=touchMedia.matches;
     $('#shootBtn').querySelector('span').textContent=touch?'按住蓄力':'点击出杆';
-    chargeHelp.textContent=touch?'轻点按当前力度出杆\n长按蓄力 · 松手出杆\n滑出按钮后松手取消':'按住空格蓄力\n松开出杆 · Esc 取消';
+    chargeHelp.textContent=touch?'长按蓄力，松手出杆':'按住空格蓄力\n松开出杆 · Esc 取消';
     keyHelp.textContent=touch?'拖动球台瞄准，松手锁定\n滑动刻度条微调方向':'↑ ↓ ← → 移动瞄点\nShift + 方向键更细';
   }
   touchLabels();touchMedia.addEventListener('change',touchLabels);
   $('.header-note').textContent='经典球房 · 中式八球';
   const full=document.createElement('button');full.className='text-button';full.id='fullscreenBtn';full.textContent='全屏 ⛶';$('.header-actions').prepend(full);
-  full.onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch(_){full.textContent=touchMedia.matches?'请横屏游玩':'可按 F11 全屏';}};
+  full.onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch(_){const notice=document.createElement('div');notice.className='fullscreen-notice';notice.setAttribute('role','status');notice.textContent='当前浏览器不支持网页全屏，可使用浏览器打开此链接';document.querySelector('.fullscreen-notice')?.remove();document.body.append(notice);setTimeout(()=>notice.remove(),4500);}};
+  const mobileHelp=document.createElement('p');mobileHelp.textContent='手机操作：拖动球台瞄准，松手锁定；滑动刻度条微调。轻点出杆按钮按当前力度出杆，长按蓄力、松手出杆，滑出按钮后松手取消。自由球摆好后，双击白球中心确认。横屏侧栏可上下滑动查看其他功能。';$('#rulesDialog').append(mobileHelp);
+  function viewportHeight(){document.documentElement.style.setProperty('--play-height',(window.visualViewport?.height||innerHeight)+'px');}
+  viewportHeight();window.visualViewport?.addEventListener('resize',viewportHeight);window.addEventListener('resize',viewportHeight);
   document.addEventListener('fullscreenchange',()=>full.textContent=document.fullscreenElement?'退出全屏 ⛶':'全屏 ⛶');
 })();

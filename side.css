@@ -114,3 +114,43 @@
  .side-room .room-right .power-control{order:-3}.side-room .room-right .charge-help{order:-2}.side-room .room-right #shootBtn{order:-1}
  .side-room .table-notice{font-size:9px}.side-room .aim-row{flex-wrap:wrap}.side-room .lock-button{order:3;flex-basis:100%}
 }
+
+/* 0.10.1: compact phone controls within the browser's visible viewport. */
+.fullscreen-notice{position:fixed;left:50%;top:42px;transform:translateX(-50%);z-index:1000;max-width:85vw;width:max-content;padding:10px 14px;border:1px solid #b6a16b;border-radius:8px;background:#172b25;color:#f0dfaf;font-size:12px}
+@media(orientation:landscape) and (max-height:600px){
+ .side-room .site-header{height:28px;padding:0 8px}.side-room .brand{font-size:14px}.side-room .brand-mark{width:24px;height:24px;font-size:22px}.side-room .brand small{display:none}
+ .side-room .site-header button{min-height:28px;font-size:10px;padding:3px 6px}
+ .side-room main{padding-top:2px}
+ .side-room .workspace{height:calc(var(--play-height,100dvh) - 34px);grid-template-columns:100px minmax(0,1fr) 104px;gap:3px}
+ .side-room .room-panel{padding:4px;gap:4px;overscroll-behavior:contain}
+ .side-room .table-top{padding:2px 6px;font-size:9px;line-height:14px}
+ .side-room .game-column>.players{gap:3px;margin-top:2px}
+ .side-room .game-column>.players .player{padding:3px;flex-direction:row;align-items:center;gap:4px;min-width:0}
+ .side-room .game-column>.players .player-top{min-width:0;font-size:9px}.side-room .game-column>.players .group{display:inline;margin-left:3px;font-size:8px}
+ .side-room .game-column>.players .ball-list{flex-wrap:nowrap;gap:1px;min-height:14px}.side-room .game-column>.players .mini-ball{width:12px;height:12px}.side-room .game-column>.players .mini-ball span{width:9px;height:9px;font-size:7px;line-height:9px}
+ .side-room .table-notice{font-size:8px;padding:2px 7px;line-height:12px;bottom:0}
+ .side-room .status-card h2{font-size:10px;margin:0 0 3px}.side-room .opponent-row{gap:3px}
+ .side-room .opponent-row select,.side-room .opponent-row button{min-height:28px;padding:3px 1px;font-size:10px}
+ .side-room .aim-control,.side-room .card{padding-top:4px}
+ .side-room .control-label{margin-bottom:2px;gap:2px;font-size:9px}.side-room #angleValue{font-size:16px;width:auto}
+ .side-room .aim-row{display:grid;grid-template-columns:28px minmax(0,1fr) 28px;gap:1px}
+ .side-room .square{width:28px;min-width:28px;height:34px;min-height:34px}
+ .side-room .lock-button{order:0;min-height:34px;padding:0;font-size:7px;white-space:nowrap}
+ .side-room .precision-row{margin-top:3px;font-size:9px}.side-room .precision-row select{min-height:28px;padding:2px;font-size:10px}
+ .side-room #aimRuler{height:32px;margin-top:3px;flex-shrink:0}.side-room .aim-key-help{display:none}
+ .side-room .section-heading{margin-bottom:3px}.side-room .section-heading h3{font-size:10px}
+ .side-room .card select{min-height:30px;padding:3px 1px;font-size:10px}.side-room .helper{font-size:9px;line-height:1.4;margin:3px 0}
+ .side-room .power-control{padding-top:0;border:0}.side-room #powerValue{font-size:19px}
+ .side-room .power-control input{height:22px;margin:0}
+ .side-room .charge-help{font-size:8px;white-space:nowrap;line-height:12px;margin:0}
+ .side-room .shoot-button{height:40px;min-height:40px}.side-room .shoot-button>span{font-size:12px}
+ .side-room .spin-card{padding-top:3px;flex-shrink:0}.side-room .spin-card .section-heading{display:flex;flex-wrap:nowrap;align-items:center;gap:0}
+ .side-room .spin-card .section-heading h3{font-size:10px}.side-room .spin-card .subtle{min-height:24px;font-size:9px;padding:0}
+ .side-room .spin-ball{width:62px;height:62px}.side-room .spin-diagram{width:68px;padding:10px 0}.side-room .spin-top,.side-room .spin-bottom{left:22px}
+ .side-room .spin-copy strong{font-size:9px}.side-room .spin-copy input{height:18px;margin:0}
+ .side-room .tool-row button,.side-room .records-button,.side-room .audio-controls button{min-height:28px;padding:4px 1px;font-size:9px}
+ .side-room .audio-controls{gap:3px}.side-room .practice-card{margin-top:4px}
+}
+@media(orientation:landscape) and (max-height:600px) and (max-width:700px){
+ .side-room .game-column>.players .player{flex-direction:row;gap:2px;padding:2px}
+}
