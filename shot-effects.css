@@ -18,3 +18,19 @@
 @keyframes combo-shine{from{filter:brightness(1.8);transform:scale(1.15)}to{filter:brightness(1);transform:scale(1)}}
 @media(max-width:820px){.shot-effect{top:16%;padding:9px 16px;gap:3px}.effect-title{font-size:24px}.shot-effect[data-kind=combo] .effect-title{font-size:28px}.effect-detail,.effect-note{font-size:10px}.effect-kicker{font-size:8px}.shot-effect:before,.shot-effect:after{display:none}}
 @media(prefers-reduced-motion:reduce){.shot-effect.visible,.shot-effect[data-kind=combo].visible .effect-title{animation:none}.side-room .table-shell{transition:none}}
+
+/* Compact scoring feedback, including wide phones in landscape. */
+.shot-effect[data-kind=pot],.shot-effect[data-kind=combo]{padding:9px 18px;gap:3px;max-width:min(280px,calc(100% - 24px))}
+.shot-effect[data-kind=pot] .effect-title,.shot-effect[data-kind=combo] .effect-title{font-size:25px;letter-spacing:2px}
+.shot-effect[data-kind=pot] .effect-kicker,.shot-effect[data-kind=combo] .effect-kicker{display:none}
+.shot-effect[data-kind=pot] .effect-detail,.shot-effect[data-kind=combo] .effect-detail{font-size:11px;line-height:1.4}
+.shot-effect[data-kind=pot] .effect-note,.shot-effect[data-kind=combo] .effect-note{font-size:10px;line-height:1.4}
+.shot-effect[data-kind=pot]:before,.shot-effect[data-kind=combo]:before{width:20px;left:-20px}
+.shot-effect[data-kind=pot]:after,.shot-effect[data-kind=combo]:after{width:20px;right:-20px}
+@media(max-width:820px),(orientation:landscape) and (max-height:600px){
+ .shot-effect[data-kind=pot],.shot-effect[data-kind=combo]{padding:6px 12px;gap:2px;max-width:min(220px,calc(100% - 20px))}
+ .shot-effect[data-kind=pot] .effect-title,.shot-effect[data-kind=combo] .effect-title{font-size:19px;letter-spacing:1px}
+ .shot-effect[data-kind=pot] .effect-detail,.shot-effect[data-kind=combo] .effect-detail{font-size:10px}
+ .shot-effect[data-kind=pot] .effect-note,.shot-effect[data-kind=combo] .effect-note{display:none}
+ .shot-effect[data-kind=pot]:before,.shot-effect[data-kind=pot]:after,.shot-effect[data-kind=combo]:before,.shot-effect[data-kind=combo]:after{display:none}
+}
