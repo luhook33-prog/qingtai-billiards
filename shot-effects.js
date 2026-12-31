@@ -14,16 +14,16 @@
     if(!scoring(last,state.mode==='practice'))return null;
     let count=0;
     for(const entry of state.log){if(entry.player!==last.player||!scoring(entry,state.mode==='practice'))break;count++;}
-    return {kind:count>1?'combo':'pot',title:count>1?count+' 连击':'好球入袋',detail:name(last.player)+' · '+(count>1?'连续 '+count+' 杆进球':'打进 '+last.pots.filter(n=>n>0&&n!==8).length+' 球'),note:state.mode==='practice'?'自由练习': '保持手感 · 继续出杆'};
+    return {kind:count>1?'combo':'pot',title:count>1?'连杆 '+count:'进球',detail:name(last.player)+' · '+(count>1?'连续 '+count+' 杆进球':'打进 '+last.pots.filter(n=>n>0&&n!==8).length+' 球'),note:state.mode==='practice'?'自由练习': '保持手感 · 继续出杆'};
   }
   function create(host){
     const el=document.createElement('div');el.className='shot-effect';el.hidden=true;
     el.setAttribute('role','status');el.setAttribute('aria-live','polite');el.setAttribute('aria-atomic','true');
-    el.innerHTML='<span class="effect-kicker">青台 · 球局时刻</span><strong class="effect-title"></strong><span class="effect-detail"></span><span class="effect-note"></span>';
+    el.innerHTML='<strong class="effect-title"></strong>';
     host.append(el);let timer;
     function clear(){clearTimeout(timer);el.hidden=true;el.classList.remove('visible');}
     return {clear,show(info){clear();if(!info)return;el.dataset.kind=info.kind;
-      for(const key of ['title','detail','note'])el.querySelector('.effect-'+key).textContent=info[key];
+      el.querySelector('.effect-title').textContent=info.title;
       el.hidden=false;void el.offsetWidth;el.classList.add('visible');timer=setTimeout(clear,info.kind==='foul'||info.kind==='free'?3800:2100);
     }};
   }
