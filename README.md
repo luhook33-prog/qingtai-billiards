@@ -16,13 +16,13 @@ https://luhook33-prog.github.io/qingtai-billiards/
 
 支持人机、同屏双人、自由练习、重打和回放。球局保存在当前浏览器中。
 
-采用简化的中式八球规则与平面物理，配合球面滚动和立体光影。好友房功能需额外部署房间服务；GitHub Pages 尚未配置服务地址时，只能单机游玩。
+采用简化的中式八球规则与平面物理，配合球面滚动和立体光影。好友房已连接 Render 免费房间服务，可通过邀请链接或 6 位房间号联机。
 
 ## 本地运行
 
 下载后打开 index.html，或运行 `python -m http.server 8765`。
 
-当前版本：0.11。单机前端无需构建或安装依赖；联机服务需要 Node.js。
+当前版本：0.11.1。单机前端无需构建或安装依赖；联机服务需要 Node.js。
 
 ## 0.9 更新
 
@@ -38,4 +38,4 @@ https://luhook33-prog.github.io/qingtai-billiards/
 
 新增建房、6 位房间号与邀请链接、两人回合控制、服务器统一物理与判罚、断线恢复和双方同意再来一局。前后端已通过本地两浏览器测试。
 
-**公网联机尚待房间服务部署。** 参阅 [部署说明](ONLINE_DEPLOYMENT.md)，或使用 [Render 部署入口](https://render.com/deploy?repo=https://github.com/luhook33-prog/qingtai-billiards)。
+**公网联机已接入 Render Free。** 顶部「好友房」→创建房间→分享邀请链接或 6 位房间号。免费服务休眠后首次连接可能等待约一分钟，重启或重新部署可能清空房间。参阅 [部署说明](ONLINE_DEPLOYMENT.md)。

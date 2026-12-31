@@ -1,2 +1,2 @@
-/* Set this to the deployed wss://.../rooms endpoint. No credentials belong here. */
-window.QINGTAI_ROOM_SERVER='';
+/* Public friend-room endpoint; no credentials. */
+window.QINGTAI_ROOM_SERVER='wss://qingtai-friend-rooms.onrender.com/rooms';

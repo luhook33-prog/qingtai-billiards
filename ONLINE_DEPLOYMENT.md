@@ -2,9 +2,15 @@
 
 ## 当前状态
 
-好友房已实现，已通过两个独立浏览器的联机测试。GitHub Pages 只能运行前端；必须部署下面的房间服务后，才能在公网联机。
+好友房服务已部署至 Render Free，健康检查正常。
 
-## Render 部署入口
+- 游戏入口：https://luhook33-prog.github.io/qingtai-billiards/
+- 房间服务：https://qingtai-friend-rooms.onrender.com
+- WebSocket：`wss://qingtai-friend-rooms.onrender.com/rooms`
+
+首次唤醒可能需要约一分钟，客户端允许等待 90 秒。服务重启或重新部署可能清空房间；无需付费，未购买付费资源。
+
+## 重新部署到其他 Render 账号
 
 [从 GitHub 仓库部署](https://render.com/deploy?repo=https://github.com/luhook33-prog/qingtai-billiards)
 
@@ -54,7 +60,7 @@ node server/index.cjs
 
 ```sh
 node tests/rooms.test.cjs
-node tests/online-browser.test.cjs <playwright模块路径>
+node tests/online-browser.test.cjs <playwright模块路径> [游戏网址]
 ```
 
 自动测试覆盖：席位与回合权限、无效参数、重复出杆、版本过期、自由球位置、同一份结算、击球中持久化恢复、重连、双方同意重开、退出恢复单机。两浏览器测试需要先启动 `node server/index.cjs`。

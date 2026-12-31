@@ -43,11 +43,11 @@
   if(!endpoint){say('好友房服务尚未上线，单机模式可正常游玩。');return;}
   if(!net.active&&!bridge.canEnter()){say('请等当前一杆结束后再进入好友房。');return;}
   if(!/^wss?:\/\//.test(endpoint)){say('房间服务地址无效');return;}
-  stop();manual=false;net.connected=false;net.connecting=true;bridge.prepare();refresh();say('正在连接房间服务…');
+  stop();manual=false;net.connected=false;net.connecting=true;bridge.prepare();refresh();say('正在连接，免费服务器首次唤醒可能需要约一分钟…');
   $('createRoom').disabled=$('joinRoom').disabled=true;
   const socket=new WebSocket(endpoint);ws=socket;lastPacket=Date.now();
-  const timeout=setTimeout(()=>socket.close(),15000);
-  socket.onopen=()=>{socket.send(JSON.stringify({type,protocol:1,...data}));heartbeat=setInterval(()=>send({type:'ping'}),10000);watchdog=setInterval(()=>{if(Date.now()-lastPacket>25000)socket.close();},5000);};
+  const timeout=setTimeout(()=>socket.close(),90000);
+  socket.onopen=()=>{lastPacket=Date.now();socket.send(JSON.stringify({type,protocol:1,...data}));heartbeat=setInterval(()=>send({type:'ping'}),10000);watchdog=setInterval(()=>{if(Date.now()-lastPacket>25000)socket.close();},5000);};
   socket.onmessage=e=>{
    if(ws!==socket)return;lastPacket=Date.now();let m;try{m=JSON.parse(e.data);}catch(_){return;}
    if(m.type==='pong')return;
