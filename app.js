@@ -7,6 +7,7 @@
   let aiThinking=false,aiPaused=false,aiJob=0,aiTimer=null,aiMessage='',lastHumanShot=null;
   let shotEvents=null,before=null,lastShot=null,replayReturn=null,predicted=null,predictTimer=null;
   let elapsed=0,accumulator=0,lastTime=0,stepCount=0,toastTimer,placementValid=true,draggingTable=false;
+  let touchChargeId=null,suppressTouchClickUntil=0;
   let stroke=null,pocketDrops=[],aimPoint=null,tableCache=null,charge=null,centerTap=null,smartTarget=null,smartJob=0,smartBusy=false,smartReady=false;
   const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
   const pullDistance=p=>Math.pow(Math.max(0,(p-5)/95),2/3)*80;
@@ -31,7 +32,7 @@
     $('spinHelp').textContent=Math.abs(side)>.03?'侧旋改变碰库后的反弹；拖动击点可组合高低杆。':spin>.08?'前旋帮助白球碰撞后继续前进。':spin<-.08?'保留倒旋，碰撞后产生回拉。':'从中心击球，先观察自然走位。';
     $('lockBtn').textContent=locked?'解锁方向':'锁定方向';$('lockBtn').classList.toggle('locked',locked);
     $('lockBtn').setAttribute('aria-pressed',String(locked));
-    for(const id of ['shootBtn','lockBtn','fineLeft','fineRight','power','spin','spinPad','resetSpin','precision'])$(id).disabled=!canAim()||!!charge;
+    for(const id of ['shootBtn','lockBtn','fineLeft','fineRight','power','spin','spinPad','resetSpin','precision'])$(id).disabled=!canAim()||(!!charge&&!(id==='shootBtn'&&touchChargeId!==null));
     for(const id of ['newGame','focusReset','matchMode','aiMode','practiceMode','drill','opponent'])$(id).disabled=running;
     $('retryBtn').disabled=!(state.mode==='ai'?lastHumanShot:lastShot)||running||aiThinking;$('replayBtn').disabled=!lastShot||running||aiThinking;
     $('retryBtn').textContent=state.mode==='ai'?'↺ 重打':'↺ 重练';
@@ -61,7 +62,7 @@
     
     $('statusTitle').textContent=title;$('statusDescription').textContent=description;$('statusBadge').textContent=badge;$('modeLabel').textContent=modeName();
     if(state.placement){placementValid=P.validPosition(state.balls,cue().x,cue().y,state.placement==='kitchen');}
-    $('tableNotice').textContent=charge?'蓄力中 · 松开空格出杆 · Esc 取消':replaying?'回放中 · 即将回到当前球局':running?'观察白球的最终落点':state.winner!==null?'本局结束 · 可重新摆台':isAiTurn()?(aiPaused?'电脑已暂停':'电脑回合 · 正在选择杆路'):state.placement?'摆好白球 · 双击球心确认':aimPoint?'方向键移动瞄点 · Shift 更细':locked?'方向已锁定 · 用微调修正':'移动瞄准 · 单击锁定方向';
+    $('tableNotice').textContent=charge?(touchChargeId!==null?'蓄力中 · 松手出杆 · 滑出按钮取消':'蓄力中 · 松开空格出杆 · Esc 取消'):replaying?'回放中 · 即将回到当前球局':running?'观察白球的最终落点':state.winner!==null?'本局结束 · 可重新摆台':isAiTurn()?(aiPaused?'电脑已暂停':'电脑回合 · 正在选择杆路'):state.placement?'摆好白球 · 双击球心确认':aimPoint?'方向键移动瞄点 · Shift 更细':locked?'方向已锁定 · 用微调修正':matchMedia('(pointer: coarse)').matches?'拖动瞄准 · 松手锁定方向':'移动瞄准 · 单击锁定方向';
     $('tableHint').textContent=state.placement?(state.placement==='kitchen'?'阴影区域内摆球 · 首碰线外目标球':'全台自由球 · 避开其他球'):state.mode==='practice'?'练习不计胜负 · 随时比较杆法':state.break?'开球进球不定组':state.groups[state.turn]?'清完本组，下一杆再打黑 8':'合法进球后确定球组';
     $('assistHelp').textContent=$('assist').value==='smart'?(smartBusy?'正在试算球路…':smartReady?'已校准：点击出杆或轻点空格。改动力度需重新选袋。':smartTarget?'已选 '+smartTarget+' 号，请点击目标球袋。':'先点目标球，再点球袋。自动设置方向与力度；无可行路线会提示。'):$('assist').value==='off'?'辅助已关闭，依靠自己的判断出杆。':$('assist').value==='predict'?'白色虚线：当前力度和杆法下的预测。':'显示首碰点及碰撞后的短线。';
     $('shotLog').innerHTML=state.log.length?state.log.map(l=>`<div class="log-entry ${l.foul?'foul':''}"><span class="number">#${String(l.shot).padStart(2,'0')}</span><strong>${state.mode==='practice'?'练习':names[l.player]}</strong><span class="detail">${l.detail}${Number.isFinite(l.power)?`<small class="shot-params">力度 ${Math.round(l.power)}% · ${l.spin>.08?'高杆':l.spin<-.08?'低杆':'中杆'}${Math.abs(l.side||0)>.03?(l.side>0?' · 右塞 ':' · 左塞 ')+Math.round(Math.abs(l.side)*100)+'%':''}</small>`:''}</span><span class="result">${l.result}</span></div>`).join(''):'<p class="empty-log">第一杆之后，这里会记录进球、首碰与判罚。</p>';
@@ -281,7 +282,21 @@
   }
   $('assist').onchange=()=>{smartTarget=null;changed();};
 
-  $('shootBtn').onclick=()=>shoot();
+  const shootButton=$('shootBtn');
+  shootButton.onpointerdown=e=>{
+    if(e.pointerType==='mouse'||e.button>0||!canAim()||charge||smartBusy)return;
+    e.preventDefault();touchChargeId=e.pointerId;suppressTouchClickUntil=performance.now()+1000;
+    shootButton.setPointerCapture(e.pointerId);beginCharge();
+  };
+  shootButton.onpointerup=e=>{
+    if(e.pointerId!==touchChargeId)return;e.preventDefault();
+    const r=shootButton.getBoundingClientRect(),inside=e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom;
+    suppressTouchClickUntil=performance.now()+1000;touchChargeId=null;
+    if(inside)releaseCharge();else cancelCharge();
+  };
+  shootButton.onpointercancel=shootButton.onlostpointercapture=e=>{if(e.pointerId===touchChargeId){touchChargeId=null;cancelCharge();}};
+  shootButton.oncontextmenu=e=>e.preventDefault();
+  shootButton.onclick=()=>{if(performance.now()>=suppressTouchClickUntil)shoot();};
   $('retryBtn').onclick=retry;$('replayBtn').onclick=replay;
   $('newGame').onclick=$('focusReset').onclick=()=>askReset(state.mode,state.drill);$('matchMode').onclick=()=>{if(state.mode!=='match')askReset('match');};$('practiceMode').onclick=()=>{if(state.mode!=='practice')askReset('practice');};$('aiMode').onclick=()=>{if(state.mode!=='ai')askReset('ai');};
   $('opponent').onchange=e=>{const value=e.target.value;if(value.startsWith('ai-')){const difficulty=value.slice(3);if(state.mode==='ai'){cancelAI();state.difficulty=difficulty;save();changed();scheduleAI();toast('AI 难度已更新');}else askReset('ai','rack',difficulty);}else askReset(value);};
@@ -296,7 +311,7 @@
   document.addEventListener('visibilitychange',()=>{lastTime=performance.now();accumulator=0;if(document.hidden){cancelCharge();cancelAI();}else scheduleAI();});
   window.addEventListener('beforeunload',()=>{if(!running)save();});
   function fitCanvas(){
-    if(innerWidth>820){const wrap=canvas.parentElement;const w=Math.max(1,Math.min(wrap.clientWidth-4,wrap.clientHeight*1124/624));canvas.style.width=w+'px';canvas.style.height=(w*624/1124)+'px';}
+    if(innerWidth>820||matchMedia('(orientation: landscape) and (max-height: 600px)').matches){const wrap=canvas.parentElement;const w=Math.max(1,Math.min(wrap.clientWidth-4,wrap.clientHeight*1124/624));canvas.style.width=w+'px';canvas.style.height=(w*624/1124)+'px';}
     else{canvas.style.width='';canvas.style.height='';}
     const scale=Math.max(1,Math.min(2,canvas.getBoundingClientRect().width/1124*(devicePixelRatio||1)));
     const width=Math.round(1124*scale),height=Math.round(624*scale);

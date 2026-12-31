@@ -18,8 +18,16 @@
   workspace.prepend(left);workspace.append(right);
   $('.below-table').remove();const footer=document.createElement('div');footer.className='room-footer';footer.append($('#statusDescription'));const help=document.createElement('span');help.textContent='↑ ↓ ← → 移动瞄点 · Shift 更细 · 按住空格蓄力，松开出杆';footer.append(help);$('main').append(footer);
   $('#shootBtn').innerHTML='<span>点击出杆</span><small>按当前力度 / 空格蓄力</small>';
+  const touchMedia=matchMedia('(pointer: coarse)');
+  function touchLabels(){
+    const touch=touchMedia.matches;
+    $('#shootBtn').querySelector('span').textContent=touch?'按住蓄力':'点击出杆';
+    chargeHelp.textContent=touch?'轻点按当前力度出杆\n长按蓄力 · 松手出杆\n滑出按钮后松手取消':'按住空格蓄力\n松开出杆 · Esc 取消';
+    keyHelp.textContent=touch?'拖动球台瞄准，松手锁定\n滑动刻度条微调方向':'↑ ↓ ← → 移动瞄点\nShift + 方向键更细';
+  }
+  touchLabels();touchMedia.addEventListener('change',touchLabels);
   $('.header-note').textContent='经典球房 · 中式八球';
   const full=document.createElement('button');full.className='text-button';full.id='fullscreenBtn';full.textContent='全屏 ⛶';$('.header-actions').prepend(full);
-  full.onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch(_){full.textContent='可按 F11 全屏';}};
+  full.onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch(_){full.textContent=touchMedia.matches?'请横屏游玩':'可按 F11 全屏';}};
   document.addEventListener('fullscreenchange',()=>full.textContent=document.fullscreenElement?'退出全屏 ⛶':'全屏 ⛶');
 })();
