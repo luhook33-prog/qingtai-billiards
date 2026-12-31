@@ -1,7 +1,10 @@
-/* QingTai browser prototype. Original canvas rendering; local-only game state. */
+/* QingTai browser prototype. Original canvas rendering; local play and authoritative friend rooms. */
 (() => {
   'use strict';
   const P=window.Pool,A=window.PoolAI,$=id=>document.getElementById(id),canvas=$('table'),ctx=canvas.getContext('2d');
+  const rooms=window.FriendRooms,net=rooms.net;
+  let localReturn=null,syncMotion=false;
+  const roomTurn=()=>!net.connecting&&(!net.active||(net.connected&&net.players.every(Boolean)&&net.seat===state.turn&&!net.moving&&!net.pending));
   const O=62,COLORS=['#f6f2dc','#e4b43b','#3475b4','#cc5347','#8063a1','#dd8b3f','#3f8566','#963f49','#252e29','#e4b43b','#3475b4','#cc5347','#8063a1','#dd8b3f','#3f8566','#963f49'];
   let state=P.newState('ai'),angle=0,power=76,spin=0,side=0,locked=false,running=false,replaying=false;
   let aiThinking=false,aiPaused=false,aiJob=0,aiTimer=null,aiMessage='',lastHumanShot=null;
@@ -15,13 +18,13 @@
   const SAVE='qingtai-v1';
   try{const raw=localStorage.getItem(SAVE);if(raw){const saved=JSON.parse(raw);if(saved.version===1&&saved.state?.balls?.length&&saved.state.balls.every(b=>Number.isFinite(b.x)&&Number.isFinite(b.y))){state=saved.state;angle=saved.angle||0;power=saved.power||76;spin=saved.spin||0;side=saved.side||0;}}}catch(_){}
   if(!A.LEVELS[state.difficulty])state.difficulty='normal';
-  function save(){try{localStorage.setItem(SAVE,JSON.stringify({version:1,state,angle,power,spin,side}));}catch(_){}}
+  function save(){if(net.active)return;try{localStorage.setItem(SAVE,JSON.stringify({version:1,state,angle,power,spin,side}));}catch(_){}}
   function toast(message){$('toast').textContent=message;$('toast').classList.add('visible');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('visible'),2800);}
   const cue=()=>state.balls.find(b=>b.n===0);
   const isAiTurn=()=>state.mode==='ai'&&state.turn===1&&state.winner===null;
-  const canAim=()=>!running&&!aiThinking&&!isAiTurn()&&!state.placement&&state.winner===null;
-  const modeName=()=>state.mode==='ai'?'人机 · '+A.LEVELS[state.difficulty].label:state.mode==='match'?'同屏双人':'自由练习';
-  const playerName=i=>state.mode==='ai'?(i===0?'你':'电脑'):state.mode==='practice'?(i===0?'练习者':'目标球'):(i===0?'玩家一':'玩家二');
+  const canAim=()=>roomTurn()&&!running&&!aiThinking&&!isAiTurn()&&!state.placement&&state.winner===null;
+  const modeName=()=>net.active?'好友房 '+net.code:state.mode==='ai'?'人机 · '+A.LEVELS[state.difficulty].label:state.mode==='match'?'同屏双人':'自由练习';
+  const playerName=i=>net.active?(i===net.seat?'你':'好友'):state.mode==='ai'?(i===0?'你':'电脑'):state.mode==='practice'?(i===0?'练习者':'目标球'):(i===0?'玩家一':'玩家二');
   function update(){
     document.body.classList.toggle('charging',!!charge);
     document.querySelector('.table-shell').classList.toggle('free-placement',!!state.placement&&!running&&!replaying);
@@ -33,11 +36,11 @@
     $('lockBtn').textContent=locked?'解锁方向':'锁定方向';$('lockBtn').classList.toggle('locked',locked);
     $('lockBtn').setAttribute('aria-pressed',String(locked));
     for(const id of ['shootBtn','lockBtn','fineLeft','fineRight','power','spin','spinPad','resetSpin','precision'])$(id).disabled=!canAim()||(!!charge&&!(id==='shootBtn'&&touchChargeId!==null));
-    for(const id of ['newGame','focusReset','matchMode','aiMode','practiceMode','drill','opponent'])$(id).disabled=running;
-    $('retryBtn').disabled=!(state.mode==='ai'?lastHumanShot:lastShot)||running||aiThinking;$('replayBtn').disabled=!lastShot||running||aiThinking;
+    for(const id of ['newGame','focusReset','matchMode','aiMode','practiceMode','drill','opponent'])$(id).disabled=running||net.active||net.connecting;
+    $('retryBtn').disabled=net.active||!(state.mode==='ai'?lastHumanShot:lastShot)||running||aiThinking;$('replayBtn').disabled=net.active||!lastShot||running||aiThinking;
     $('retryBtn').textContent=state.mode==='ai'?'↺ 重打':'↺ 重练';
     for(const mode of ['ai','match','practice']){$(mode+'Mode').classList.toggle('selected',state.mode===mode);$(mode+'Mode').setAttribute('aria-pressed',String(state.mode===mode));}
-    $('opponent').value=state.mode==='ai'?'ai-'+state.difficulty:state.mode;
+    $('opponent').value=net.active?'online':state.mode==='ai'?'ai-'+state.difficulty:state.mode;
     $('pauseAI').hidden=state.mode!=='ai';$('pauseAI').textContent=aiPaused?'继续 AI':'暂停 AI';$('pauseAI').setAttribute('aria-pressed',String(aiPaused));
     $('shotCount').textContent=state.winner!==null?`共 ${state.shot} 杆`:`第 ${String(state.shot+1).padStart(2,'0')} 杆`;
     $('phaseLabel').textContent=replaying?'上一杆回放':state.mode==='practice'?'自由练习':state.winner!==null?'本局结束':state.placement?'自由球 · 摆放白球':state.groups[0]?'球组已确定':'开放球局';
@@ -60,9 +63,11 @@
     else if(state.mode==='practice'){title=state.shot?'换一种杆法，再来一次':'这一杆，慢慢练';description=state.lastMessage||'进球之外，试着观察白球停在哪里。重练按钮可以恢复上一杆球形。';badge='练习中';}
     else{title=names[state.turn]+(state.break?'，请开球':'，轮到你了');description=state.lastMessage||(state.break?'打进一颗目标球，或让至少四颗不同的目标球碰库。':'先碰己方球，进球后继续出杆。');badge=state.groups[state.turn]?'已定组':'未定组';}
     
+    if(net.active&&!running){title=net.connected&&net.players.every(Boolean)?state.winner!==null?names[state.winner]+'获胜':state.turn===net.seat?'轮到你了':'好友回合':rooms.status();description='房间 '+net.code+' · '+rooms.status();}
     $('statusTitle').textContent=title;$('statusDescription').textContent=description;$('statusBadge').textContent=badge;$('modeLabel').textContent=modeName();
     if(state.placement){placementValid=P.validPosition(state.balls,cue().x,cue().y,state.placement==='kitchen');}
     $('tableNotice').textContent=charge?(touchChargeId!==null?'蓄力中 · 松手出杆 · 滑出按钮取消':'蓄力中 · 松开空格出杆 · Esc 取消'):replaying?'回放中 · 即将回到当前球局':running?'观察白球的最终落点':state.winner!==null?'本局结束 · 可重新摆台':isAiTurn()?(aiPaused?'电脑已暂停':'电脑回合 · 正在选择杆路'):state.placement?'摆好白球 · 双击球心确认':aimPoint?'方向键移动瞄点 · Shift 更细':locked?'方向已锁定 · 用微调修正':matchMedia('(pointer: coarse)').matches?'拖动瞄准 · 松手锁定方向':'移动瞄准 · 单击锁定方向';
+    if(net.active&&!running&&(!roomTurn()||syncMotion))$('tableNotice').textContent=net.moving?'正在同步球局':net.connected&&net.players.every(Boolean)&&!net.pending?'好友回合':rooms.status();
     $('tableHint').textContent=state.placement?(state.placement==='kitchen'?'阴影区域内摆球 · 首碰线外目标球':'全台自由球 · 避开其他球'):state.mode==='practice'?'练习不计胜负 · 随时比较杆法':state.break?'开球进球不定组':state.groups[state.turn]?'清完本组，下一杆再打黑 8':'合法进球后确定球组';
     $('assistHelp').textContent=$('assist').value==='smart'?(smartBusy?'正在试算球路…':smartReady?'已校准：点击出杆或轻点空格。改动力度需重新选袋。':smartTarget?'已选 '+smartTarget+' 号，请点击目标球袋。':'先点目标球，再点球袋。自动设置方向与力度；无可行路线会提示。'):$('assist').value==='off'?'辅助已关闭，依靠自己的判断出杆。':$('assist').value==='predict'?'白色虚线：当前力度和杆法下的预测。':'显示首碰点及碰撞后的短线。';
     $('shotLog').innerHTML=state.log.length?state.log.map(l=>`<div class="log-entry ${l.foul?'foul':''}"><span class="number">#${String(l.shot).padStart(2,'0')}</span><strong>${state.mode==='practice'?'练习':names[l.player]}</strong><span class="detail">${l.detail}${Number.isFinite(l.power)?`<small class="shot-params">力度 ${Math.round(l.power)}% · ${l.spin>.08?'高杆':l.spin<-.08?'低杆':'中杆'}${Math.abs(l.side||0)>.03?(l.side>0?' · 右塞 ':' · 左塞 ')+Math.round(Math.abs(l.side)*100)+'%':''}</small>`:''}</span><span class="result">${l.result}</span></div>`).join(''):'<p class="empty-log">第一杆之后，这里会记录进球、首碰与判罚。</p>';
@@ -84,28 +89,31 @@
   function changed(){smartJob++;smartBusy=false;smartReady=false;update();requestPrediction();}
   function cancelAI(){aiJob++;clearTimeout(aiTimer);aiThinking=false;aiMessage='';}
   function reset(mode,drill='rack',difficulty=state.difficulty){
+    if(net.active)return;
     cancelCharge();centerTap=null;smartTarget=null;aimPoint=null;effects.clear();cancelAI();pocketDrops=[];aiPaused=false;state=P.newState(mode,drill);state.difficulty=A.LEVELS[difficulty]?difficulty:'normal';angle=drill==='straight'?-Math.PI/2:drill==='position'?Math.atan2(-210,170):0;power=drill==='rack'?82:35;spin=0;side=0;locked=false;lastShot=null;lastHumanShot=null;$('drill').value=drill==='rack'?'':drill;save();changed();scheduleAI();
   }
   let pendingReset=null;
-  function askReset(mode,drill='rack',difficulty=state.difficulty){if(state.shot>0||state.winner!==null){cancelAI();pendingReset={mode,drill,difficulty};$('resetDialog').showModal();update();return;}reset(mode,drill,difficulty);}
+  function askReset(mode,drill='rack',difficulty=state.difficulty){if(net.active)return;if(state.shot>0||state.winner!==null){cancelAI();pendingReset={mode,drill,difficulty};$('resetDialog').showModal();update();return;}reset(mode,drill,difficulty);}
   $('confirmReset').onclick=()=>{const p=pendingReset;pendingReset=null;$('resetDialog').close();if(p)reset(p.mode,p.drill,p.difficulty);};
   function cancelReset(){pendingReset=null;$('drill').value=state.drill==='rack'?'':state.drill;update();setTimeout(scheduleAI,0);}
   $('cancelReset').onclick=()=>{cancelReset();$('resetDialog').close();};$('resetDialog').addEventListener('cancel',cancelReset);
-  function shoot(fromAI=false){
+  function shoot(fromAI=false,fromRoom=false){
+    if(net.active&&!fromRoom){if(canAim()&&!smartBusy)rooms.action('shot',{angle,power,spin,side});return;}
     if(smartBusy)return;
-    if(fromAI?(!isAiTurn()||running||state.placement||aiPaused):!canAim())return;smartTarget=null;aimPoint=null;effects.clear();before=P.clone(state);shotEvents=P.events();elapsed=0;stepCount=0;accumulator=0;running=true;predicted=null;clearTimeout(predictTimer);
+    if(!fromRoom&&(fromAI?(!isAiTurn()||running||state.placement||aiPaused):!canAim()))return;smartTarget=null;aimPoint=null;effects.clear();before=P.clone(state);shotEvents=P.events();elapsed=0;stepCount=0;accumulator=0;running=true;predicted=null;clearTimeout(predictTimer);
     lastShot={before:P.clone(before),angle,power,spin,side};if(state.mode==='ai'&&!fromAI)lastHumanShot=lastShot;stroke={t:.18,hit:false,angle,power,spin,side,x:cue().x,y:cue().y};update();
   }
   function finish(){
     running=false;stroke=null;
+    if(net.active){changed();return;}
     if(replaying){state=replayReturn;replayReturn=null;replaying=false;toast('回放结束，已回到当前球局');}
     else{P.settle(state,before,shotEvents);state.log[0].power=lastShot.power;state.log[0].spin=lastShot.spin;state.log[0].side=lastShot.side||0;locked=false;save();effects.show(window.ShotEffects.describe(state,playerName));}
     changed();scheduleAI();
   }
-  function retry(){cancelCharge();centerTap=null;const shot=state.mode==='ai'?lastHumanShot:lastShot;if(!shot||running)return;pocketDrops=[];aimPoint=null;effects.clear();cancelAI();state=P.clone(shot.before);angle=shot.angle;power=shot.power;spin=shot.spin;side=shot.side||0;lastShot=shot;locked=true;save();changed();toast('已恢复出杆前球形，可调整参数重试');scheduleAI();}
-  function replay(){cancelCharge();centerTap=null;if(!lastShot||running||aiThinking)return;pocketDrops=[];aimPoint=null;effects.clear();cancelAI();replayReturn=P.clone(state);state=P.clone(lastShot.before);shotEvents=P.events();replaying=true;running=true;elapsed=0;stepCount=0;accumulator=0;predicted=null;stroke={t:.18,hit:false,angle:lastShot.angle,power:lastShot.power,spin:lastShot.spin,side:lastShot.side||0,x:cue().x,y:cue().y};update();}
+  function retry(){if(net.active)return;cancelCharge();centerTap=null;const shot=state.mode==='ai'?lastHumanShot:lastShot;if(!shot||running)return;pocketDrops=[];aimPoint=null;effects.clear();cancelAI();state=P.clone(shot.before);angle=shot.angle;power=shot.power;spin=shot.spin;side=shot.side||0;lastShot=shot;locked=true;save();changed();toast('已恢复出杆前球形，可调整参数重试');scheduleAI();}
+  function replay(){if(net.active)return;cancelCharge();centerTap=null;if(!lastShot||running||aiThinking)return;pocketDrops=[];aimPoint=null;effects.clear();cancelAI();replayReturn=P.clone(state);state=P.clone(lastShot.before);shotEvents=P.events();replaying=true;running=true;elapsed=0;stepCount=0;accumulator=0;predicted=null;stroke={t:.18,hit:false,angle:lastShot.angle,power:lastShot.power,spin:lastShot.spin,side:lastShot.side||0,x:cue().x,y:cue().y};update();}
   function scheduleAI(){
-    if(!isAiTurn()||running||aiThinking||aiPaused||pendingReset||document.hidden||$('rulesDialog').open||$('toolsDialog').open)return;
+    if(net.connecting||!isAiTurn()||running||aiThinking||aiPaused||pendingReset||document.hidden||$('rulesDialog').open||$('toolsDialog').open)return;
     const job=++aiJob;aiThinking=true;aiMessage=state.placement?'电脑正在选择自由球位置。':'电脑正在比较可行球路。';update();
     aiTimer=setTimeout(async()=>{
       try{
@@ -132,8 +140,9 @@
     charge=null;shoot();
   }
   function confirmPlacement(){
-    const b=cue();if(!state.placement||running||aiThinking||isAiTurn())return;
+    const b=cue();if(!roomTurn()||!state.placement||running||aiThinking||isAiTurn())return;
     if(!P.validPosition(state.balls,b.x,b.y,state.placement==='kitchen')){toast('当前位置不可摆球，请避开其他球并遵守摆球范围');return;}
+    if(net.active){centerTap=null;rooms.action('place',{x:b.x,y:b.y});return;}
     effects.clear();centerTap=null;state.kitchenShot=state.placement==='kitchen';state.placement=null;locked=false;save();changed();
   }
   function frame(time){
@@ -231,7 +240,7 @@
   function point(e){const r=canvas.getBoundingClientRect();return{x:(e.clientX-r.left)/r.width*1124-O,y:(e.clientY-r.top)/r.height*624-O};}
   function setAim(e){const p=point(e),b=cue();if(b&&Math.hypot(p.x-b.x,p.y-b.y)>8){aimPoint=null;angle=Math.atan2(p.y-b.y,p.x-b.x);changed();}}
   canvas.addEventListener('pointermove',e=>{if(canAim()&&!charge&&!smartBusy&&$('assist').value!=='smart'&&!locked&&(e.pointerType==='mouse'||draggingTable))setAim(e);});
-  canvas.addEventListener('pointerdown',e=>{if(running||charge||aiThinking||isAiTurn()||state.winner!==null||e.button>0)return;canvas.focus();if(state.placement){
+  canvas.addEventListener('pointerdown',e=>{if(!roomTurn()||running||charge||aiThinking||isAiTurn()||state.winner!==null||e.button>0)return;canvas.focus();if(state.placement){
       const p=point(e),b=cue(),tolerance=e.pointerType==='touch'?Math.max(P.R*.8,Math.min(30,12*1124/canvas.getBoundingClientRect().width)):P.R*.8;
       if(Math.hypot(p.x-b.x,p.y-b.y)<=tolerance){const now=performance.now();if(centerTap&&now-centerTap.time<420){centerTap=null;confirmPlacement();}else centerTap={time:now};return;}
       centerTap=null;b.x=Math.max(P.R,Math.min(P.W-P.R,p.x));b.y=Math.max(P.R,Math.min(P.H-P.R,p.y));changed();if(placementValid){clearTimeout(toastTimer);$('toast').classList.remove('visible');}return;
@@ -304,7 +313,7 @@
   $('drill').onchange=e=>{if(e.target.value)askReset('practice',e.target.value);};
   const toolsDialog=$('toolsDialog');$('toolsBtn').onclick=()=>{cancelAI();toolsDialog.showModal();update();};$('closeTools').onclick=()=>toolsDialog.close();toolsDialog.addEventListener('close',scheduleAI);
   const dialog=$('rulesDialog');$('rulesBtn').onclick=()=>{cancelAI();dialog.showModal();update();};$('closeRules').onclick=$('understood').onclick=()=>dialog.close();dialog.addEventListener('close',scheduleAI);dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close();}});
-  document.addEventListener('keydown',e=>{if(dialog.open||$('toolsDialog').open||$('resetDialog').open||e.ctrlKey||e.altKey||e.metaKey||e.target.isContentEditable||['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName)||e.target.id==='spinPad')return;if(e.code==='Space'&&(e.target.tagName!=='BUTTON'||e.target.id==='shootBtn')){e.preventDefault();if(!e.repeat)beginCharge();}if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)){e.preventDefault();moveAimPoint(e.key,e.shiftKey);}if(e.key==='Escape'){if(charge){e.preventDefault();cancelCharge();}else if(canAim()){aimPoint=null;locked=false;changed();}}});
+  document.addEventListener('keydown',e=>{if(document.querySelector('dialog[open]')||e.ctrlKey||e.altKey||e.metaKey||e.target.isContentEditable||['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName)||e.target.id==='spinPad')return;if(e.code==='Space'&&(e.target.tagName!=='BUTTON'||e.target.id==='shootBtn')){e.preventDefault();if(!e.repeat)beginCharge();}if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)){e.preventDefault();moveAimPoint(e.key,e.shiftKey);}if(e.key==='Escape'){if(charge){e.preventDefault();cancelCharge();}else if(canAim()){aimPoint=null;locked=false;changed();}}});
   document.addEventListener('keyup',e=>{if(e.code==='Space'&&charge){e.preventDefault();releaseCharge();}});
   window.addEventListener('blur',cancelCharge);
   document.addEventListener('pointerdown',()=>{if(charge)cancelCharge();},true);
@@ -322,5 +331,25 @@
   $('focusBtn').onclick=()=>setFocus(!document.body.classList.contains('focus'));
   new ResizeObserver(fitCanvas).observe(canvas.parentElement);
   window.addEventListener('resize',()=>{if(innerWidth<=820&&document.body.classList.contains('focus'))setFocus(false);});
+  function roomSnapshot(m){
+    cancelAI();charge=null;touchChargeId=null;smartJob++;smartBusy=false;smartTarget=null;smartReady=false;
+    clearTimeout(predictTimer);predicted=null;stroke=null;running=false;replaying=false;pocketDrops=[];aimPoint=null;centerTap=null;
+    state=P.clone(m.state);locked=false;syncMotion=m.room.moving;lastShot=null;lastHumanShot=null;elapsed=accumulator=0;
+    changed();
+  }
+  rooms.init({
+    canEnter:()=>!running&&!charge&&!$('resetDialog').open,
+    finished:()=>state.winner!==null,
+    notify:toast,
+    prepare(){cancelAI();},
+    joinFailed(){update();scheduleAI();},
+    welcome(m,first){if(first)localReturn={state:P.clone(state),angle,power,spin,side};roomSnapshot(m);effects.clear();},
+    status(){if(net.active||net.connecting){if(!roomTurn()&&charge){power=charge.power;charge=null;touchChargeId=null;}update();}},
+    disconnect(){charge=null;touchChargeId=null;predicted=null;update();},
+    shot(m){roomSnapshot(m);syncMotion=false;({angle,power,spin,side}=m.shot);shoot(false,true);},
+    state(m){roomSnapshot(m);if(m.type==='result')effects.show(window.ShotEffects.describe(state,playerName));else effects.clear();},
+    frame(m){if(syncMotion&&m.revision===net.revision){state.balls=P.clone(m.balls);for(const b of state.balls)window.BallRenderer.advance(b,.15);render();}},
+    leave(){charge=null;touchChargeId=null;running=false;replaying=false;stroke=null;syncMotion=false;effects.clear();pocketDrops=[];lastShot=lastHumanShot=null;smartJob++;smartBusy=false;smartTarget=null;smartReady=false;clearTimeout(predictTimer);predicted=null;aimPoint=null;centerTap=null;if(localReturn){({state,angle,power,spin,side}=localReturn);localReturn=null;}changed();scheduleAI();}
+  });
   changed();scheduleAI();requestAnimationFrame(frame);
 })();

@@ -1,0 +1,1 @@
+{"name":"qingtai-friend-rooms","version":"0.11.0","private":true,"description":"Authoritative friend rooms for QingTai","scripts":{"start":"node index.cjs","test":"node ../tests/rooms.test.cjs"},"engines":{"node":">=22"},"dependencies":{"ws":"^8.18.3"}}

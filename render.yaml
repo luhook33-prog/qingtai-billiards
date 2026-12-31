@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: qingtai-friend-rooms
+    runtime: node
+    plan: free
+    buildCommand: npm ci --prefix server --omit=dev
+    startCommand: node server/index.cjs
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: 24.15.0
+      - key: ALLOWED_ORIGINS
+        value: https://luhook33-prog.github.io
